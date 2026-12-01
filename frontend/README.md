@@ -7,6 +7,8 @@ Use the setup in the root README. Open the Vite URL in the browser profile that 
 3. **Verify.** Switch to Employer. Select **University name** and click **Request a check**. Switch to Student, leave only **University** checked, and click **Sign and share**. Switch back to Employer and click **Check validity**. Repeat these steps with **Master’s degree or higher** to verify the proof. To log an audit event, expand **Record this check on-chain** and click **Check and log on-chain**.
 4. **Revoke.** Switch to University and click **Revoke credential**. Switch back to Employer, open **Verify**, and click **Check validity** on the same response to see **INVALID · Revoked**.
 
+5. **Manage access (optional).** Open **Manage access** under Setup. As Administrator, **Remove university** takes away the saved university's issuer role, so its degrees stop verifying while it can still revoke them. As the Student, **Update DID document** republishes the DID document to IPFS and records the new reference. **Rotate key** moves control of the DID to another wallet. After rotating, switch to the new wallet and receive the credential again before sharing. **Deactivate DID** is permanent and makes the student's degrees fail verification.
+
 Keep the same browser tab open as you switch wallets. To exchange files across browser sessions or save a private backup key, open **More options** below the workflow.
 
 Use the same proof artifacts across role sessions. After a rebuild or redeploy, refresh the frontend and generate new credentials and presentations for the applicable chain and contract.

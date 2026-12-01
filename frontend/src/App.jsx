@@ -5,6 +5,7 @@ import { ipfsClient } from "../../offchain/storage.mjs";
 import {
   BrowserProvider,
   Contract,
+  getAddress,
   isAddress,
   keccak256,
   toUtf8Bytes,
@@ -61,6 +62,7 @@ export default function App() {
   const [activity, setActivity] = useState([]);
   const [issuerAddress, setIssuerAddress] = useState("");
   const [holderAddress, setHolderAddress] = useState("");
+  const [newController, setNewController] = useState("");
   const [stage, setStage] = useState(0);
 
   useEffect(() => {
@@ -188,6 +190,23 @@ export default function App() {
     return `University approved: ${approved}`;
   }
 
+  async function removeIssuer() {
+    if (!isAddress(issuerAddress)) {
+      throw new Error("Enter a valid university address");
+    }
+    const { runner } = await getContext();
+    const accessControl = getContract("IssuerAccessControl", runner);
+    await (await accessControl.removeIssuer(issuerAddress)).wait();
+    const approved = await accessControl.isIssuer(issuerAddress);
+    return `University approved: ${approved}`;
+  }
+
+  async function publishDIDDocument(address) {
+    const document = makeDIDDocument(deployment.chainId, address);
+    const cid = await ipfsClient().add(document);
+    return { hash: keccak256(toUtf8Bytes(JSON.stringify(document))), uri: `ipfs://${cid}` };
+  }
+
   async function registerDID() {
     const { runner } = await getContext();
     const didRegistry = getContract("DIDRegistry", runner);
@@ -197,12 +216,56 @@ export default function App() {
       setHolderAddress(address);
       return "Student is already registered";
     }
-    const document = makeDIDDocument(deployment.chainId, address);
-    const cid = await ipfsClient().add(document);
-    const hash = keccak256(toUtf8Bytes(JSON.stringify(document)));
-    await (await didRegistry.registerDID(hash, `ipfs://${cid}`)).wait();
+    const { hash, uri } = await publishDIDDocument(address);
+    await (await didRegistry.registerDID(hash, uri)).wait();
     setHolderAddress(address);
-    return `Student DID registered · ipfs://${cid}`;
+    return `Student DID registered · ${uri}`;
+  }
+
+  // The DID stays tied to the student's original address even after control moves to
+  // another wallet, so these actions look up the saved student address first.
+  async function controlledDID() {
+    const { runner } = await getContext();
+    const wallet = await runner.getAddress();
+    const identity = holderAddress || wallet;
+    if (!isAddress(identity)) {
+      throw new Error("Register the student or enter their wallet first");
+    }
+    const didRegistry = getContract("DIDRegistry", runner);
+    const record = await didRegistry.getDID(identity);
+    if (!record.active) {
+      throw new Error("This student DID is not active");
+    }
+    if (getAddress(record.controller) !== getAddress(wallet)) {
+      throw new Error("Switch to the wallet that controls this DID");
+    }
+    return { didRegistry, identity };
+  }
+
+  async function updateDIDDocument() {
+    const { didRegistry, identity } = await controlledDID();
+    const { hash, uri } = await publishDIDDocument(identity);
+    await (await didRegistry.updateDocument(identity, hash, uri)).wait();
+    return `DID document updated · ${uri}`;
+  }
+
+  async function rotateController() {
+    if (!isAddress(newController)) {
+      throw new Error("Enter a valid wallet address for the new controller");
+    }
+    const { didRegistry, identity } = await controlledDID();
+    await (await didRegistry.changeController(identity, newController)).wait();
+    setNewController("");
+    return `DID control moved to ${shortAddress(newController)}`;
+  }
+
+  async function deactivateDID() {
+    const { didRegistry, identity } = await controlledDID();
+    if (!window.confirm("Deactivating the DID is permanent and its degrees will stop verifying. Continue?")) {
+      return "Deactivation cancelled";
+    }
+    await (await didRegistry.deactivateDID(identity)).wait();
+    return "Student DID deactivated";
   }
 
   const networkMatches = deployment && chainId === deployment.chainId;
@@ -302,6 +365,60 @@ export default function App() {
                   Register this wallet
                 </button>
               </article>
+
+              <details className="card file-options">
+                <summary>Manage access</summary>
+                <div className="file-options-grid">
+                  <section>
+                    <h3>Administrator</h3>
+                    <p className="card-copy">
+                      Stop the saved university from issuing. Its existing degrees will no longer verify, but it can
+                      still revoke them.
+                    </p>
+                    <button
+                      className="secondary"
+                      disabled={busy || !ready || !isAddress(issuerAddress)}
+                      onClick={() => perform("University removed", removeIssuer)}
+                    >
+                      Remove university
+                    </button>
+                  </section>
+                  <section>
+                    <h3>Student</h3>
+                    <p className="card-copy">Use the wallet that currently controls the student DID.</p>
+                    <button
+                      className="secondary"
+                      disabled={busy || !ready}
+                      onClick={() => perform("DID document updated", updateDIDDocument)}
+                    >
+                      Update DID document
+                    </button>
+                    <label>
+                      New controller wallet
+                      <input
+                        value={newController}
+                        disabled={busy}
+                        onChange={(event) => setNewController(event.target.value)}
+                        placeholder="0x..."
+                      />
+                    </label>
+                    <button
+                      className="secondary"
+                      disabled={busy || !ready || !isAddress(newController)}
+                      onClick={() => perform("DID control moved", rotateController)}
+                    >
+                      Rotate key
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy || !ready}
+                      onClick={() => perform("DID deactivated", deactivateDID)}
+                    >
+                      Deactivate DID
+                    </button>
+                  </section>
+                </div>
+              </details>
             </>
           )}
 
