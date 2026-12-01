@@ -1,0 +1,46 @@
+{
+  "chainId": 80002,
+  "deployedAt": "2026-12-01T05:07:27.494Z",
+  "sourceCommit": "3e1498927fc88e1849753b75b50eeb1921460adc-dirty",
+  "deployer": "0xD3a7d356eb9cbE5699a67A4b5b9f13097C19a3E0",
+  "contracts": {
+    "IssuerAccessControl": {
+      "address": "0x9765fe08AB8104942C10Ad5d5Eb3181654386E2c",
+      "explorer": "https://amoy.polygonscan.com/address/0x9765fe08AB8104942C10Ad5d5Eb3181654386E2c",
+      "transactionHash": "0xdc1cac1b191fd36b992d8c95ef480bd4acdf8cb7b49c6122d0b1828fdb8fff75",
+      "transactionUrl": "https://amoy.polygonscan.com/tx/0xdc1cac1b191fd36b992d8c95ef480bd4acdf8cb7b49c6122d0b1828fdb8fff75",
+      "blockNumber": 54278864,
+      "gasUsed": "391871"
+    },
+    "DIDRegistry": {
+      "address": "0x137D2223635d2D225723A9FB6093F6B8639aAB9b",
+      "explorer": "https://amoy.polygonscan.com/address/0x137D2223635d2D225723A9FB6093F6B8639aAB9b",
+      "transactionHash": "0x973f224b10530a76a16f58ac2343e8c7ff339d111c851fe426c21ee966ecc56d",
+      "transactionUrl": "https://amoy.polygonscan.com/tx/0x973f224b10530a76a16f58ac2343e8c7ff339d111c851fe426c21ee966ecc56d",
+      "blockNumber": 54278866,
+      "gasUsed": "748484"
+    },
+    "VerificationLog": {
+      "address": "0x8C922Bb871bb43b6A560F7ADEC69fC13eA53c46C",
+      "explorer": "https://amoy.polygonscan.com/address/0x8C922Bb871bb43b6A560F7ADEC69fC13eA53c46C",
+      "transactionHash": "0x38bcff92d593db473d9c707c0f8735e1333dec38d39205ac84c95598f772852c",
+      "transactionUrl": "https://amoy.polygonscan.com/tx/0x38bcff92d593db473d9c707c0f8735e1333dec38d39205ac84c95598f772852c",
+      "blockNumber": 54278868,
+      "gasUsed": "320758"
+    },
+    "CredentialStatus": {
+      "address": "0xD9419AA96734b46293A909A04942B4Cd2519486f",
+      "explorer": "https://amoy.polygonscan.com/address/0xD9419AA96734b46293A909A04942B4Cd2519486f",
+      "transactionHash": "0x8db93ed33d764eb218e5c517081eef413a812a3f4ba1f2b02bb0156c17580cce",
+      "transactionUrl": "https://amoy.polygonscan.com/tx/0x8db93ed33d764eb218e5c517081eef413a812a3f4ba1f2b02bb0156c17580cce",
+      "blockNumber": 54278870,
+      "gasUsed": "637691"
+    }
+  },
+  "auditWriterLink": {
+    "transactionHash": "0x53e3759f77dba0f45a7425f84c19796753135793580afef7e208d445dde9b05f",
+    "transactionUrl": "https://amoy.polygonscan.com/tx/0x53e3759f77dba0f45a7425f84c19796753135793580afef7e208d445dde9b05f",
+    "blockNumber": 54278872,
+    "gasUsed": "47454"
+  }
+}

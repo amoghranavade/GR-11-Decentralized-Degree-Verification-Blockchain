@@ -1,37 +1,14 @@
-# Frontend
+# Frontend demo
 
-The interim demo frontend uses React, Ethers.js and MetaMask to exercise the deployed contracts.
+Use the setup in the root README. Open the Vite URL in the browser profile that has MetaMask. On localhost, select Hardhat Local, chain ID `31337`, and connect the four dedicated local test wallets as Administrator, University, Student and Employer. Use fresh test accounts or clear the local account activity and nonce data if you restarted the Hardhat chain and MetaMask reports a stale nonce.
 
-## Local setup
+1. **Setup.** Select University in MetaMask and click **Use this wallet**. Switch to Administrator and click **Approve university**. Switch to Student and click **Register this wallet**.
+2. **Issue.** Switch to University and keep the sample degree details. Click **Issue credential**, sign, then confirm the transaction. Switch to Student and click **Receive credential**, **Back up to IPFS**, then **Restore from IPFS**.
+3. **Verify.** Switch to Employer. Select **University name** and click **Request a check**. Switch to Student, leave only **University** checked, and click **Sign and share**. Switch back to Employer and click **Check validity**. Repeat these steps with **Master’s degree or higher** to verify the proof. To log an audit event, expand **Record this check on-chain** and click **Check and log on-chain**.
+4. **Revoke.** Switch to University and click **Revoke credential**. Switch back to Employer, open **Verify**, and click **Check validity** on the same response to see **INVALID · Revoked**.
 
-From the repository root:
+Keep the same browser tab open as you switch wallets. To exchange files across browser sessions or save a private backup key, open **More options** below the workflow.
 
-```bash
-npm run frontend:install
-```
+Use the same proof artifacts across role sessions. After a rebuild or redeploy, refresh the frontend and generate new credentials and presentations for the applicable chain and contract.
 
-Start a persistent Hardhat node:
-
-```bash
-npm run node
-```
-
-In another terminal, deploy the contracts and generate `frontend/public/deployment.json`:
-
-```bash
-npm run deploy:local
-```
-
-Start the frontend:
-
-```bash
-npm run frontend
-```
-
-Open the Vite URL, connect MetaMask to `http://127.0.0.1:8545` with chain ID `31337`, and import only the local test accounts printed by Hardhat. Never fund those accounts with real assets.
-
-Use separate local accounts for the administrator, university, student and employer. Capture the university and student addresses in the setup panel, then switch the connected account before each role performs its action.
-
-## Amoy
-
-After deploying with `npm run deploy:amoy`, the generated deployment file points the same frontend to Polygon Amoy. The connected MetaMask network must match chain ID `80002`.
+For Polygon Amoy, run `npm run use:amoy` with the public manifest in the repository, or generate it with the team's funded test-wallet deployment. Switch MetaMask to chain `80002`. Every account that sends a transaction needs test POL. The IPFS daemon can remain local for the demo.

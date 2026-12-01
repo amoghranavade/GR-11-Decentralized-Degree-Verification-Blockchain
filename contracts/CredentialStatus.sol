@@ -21,6 +21,10 @@ contract CredentialStatus is ICredentialStatus {
     mapping(address => uint256) public nextStatusIndex;
 
     constructor(address accessControl_, address didRegistry_, address auditLog_) {
+        require(
+            accessControl_.code.length != 0 && didRegistry_.code.length != 0 && auditLog_.code.length != 0,
+            "Invalid dependency"
+        );
         accessControl = IIssuerAccessControl(accessControl_);
         didRegistry = IDIDRegistry(didRegistry_);
         auditLog = IVerificationLog(auditLog_);
@@ -28,6 +32,7 @@ contract CredentialStatus is ICredentialStatus {
 
     function issueCredential(bytes32 credentialHash, address holder) external returns (uint256 statusIndex) {
         require(accessControl.isIssuer(msg.sender), "Not an approved issuer");
+        require(credentialHash != bytes32(0), "Missing credential commitment");
         require(didRegistry.isActive(holder), "Holder has no active DID");
         require(_credentials[credentialHash].issuer == address(0), "Credential already exists");
 
@@ -55,6 +60,7 @@ contract CredentialStatus is ICredentialStatus {
     }
 
     function isValid(bytes32 credentialHash) public view returns (bool) {
+        // This is the anchor's status. The dApp separately checks issuer, holder and presentation.
         Credential storage cred = _credentials[credentialHash];
         return cred.issuer != address(0) && !_isRevoked(cred);
     }

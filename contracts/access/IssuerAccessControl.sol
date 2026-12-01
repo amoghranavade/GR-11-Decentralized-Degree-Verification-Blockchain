@@ -11,10 +11,12 @@ contract IssuerAccessControl is AccessControl, IIssuerAccessControl {
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
 
     constructor(address admin) {
+        require(admin != address(0), "Zero address");
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }
 
     function addIssuer(address issuer) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(issuer != address(0), "Zero address");
         _grantRole(ISSUER_ROLE, issuer);
     }
 

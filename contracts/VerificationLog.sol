@@ -23,6 +23,7 @@ contract VerificationLog is IVerificationLog {
     function setWriter(address newWriter) external {
         require(msg.sender == admin, "Only admin");
         require(writer == address(0), "Writer already set");
+        require(newWriter != address(0), "Zero address");
         writer = newWriter;
     }
 

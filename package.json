@@ -7,19 +7,33 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "demo": "hardhat run scripts/demo.js",
+    "demo:final": "hardhat run scripts/final-demo.js",
+    "demo:amoy": "hardhat run scripts/final-demo.js --network amoy",
+    "proof:build": "node scripts/build-proof.mjs",
+    "test:final": "npm run proof:build && TEST_PROOF=1 hardhat test",
+    "benchmark": "hardhat run scripts/benchmark.js",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "deploy:amoy": "hardhat run scripts/deploy.js --network amoy",
-    "frontend:install": "npm --prefix frontend install",
+    "use:amoy": "hardhat run scripts/use-amoy.js",
+    "frontend:install": "npm --prefix frontend ci",
     "frontend": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "circom2": "0.2.22",
+    "circomlib": "2.0.5",
     "hardhat": "^2.22.0"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.0.2",
-    "dotenv": "^16.4.5"
+    "dotenv": "^16.4.5",
+    "ethers": "6.17.0",
+    "poseidon-lite": "0.3.0",
+    "snarkjs": "0.7.6"
+  },
+  "overrides": {
+    "underscore": "1.13.8"
   }
 }

@@ -17,6 +17,7 @@ contract DIDRegistry is IDIDRegistry {
 
     function registerDID(bytes32 documentHash, string calldata documentURI) external {
         require(_records[msg.sender].controller == address(0), "DID already registered");
+        require(documentHash != bytes32(0) && bytes(documentURI).length != 0, "Missing DID document");
 
         _records[msg.sender] = DIDRecord(msg.sender, documentHash, documentURI, uint64(block.timestamp), true);
         emit DIDRegistered(msg.sender, msg.sender, documentHash, documentURI);
@@ -26,6 +27,7 @@ contract DIDRegistry is IDIDRegistry {
         external
         onlyController(identity)
     {
+        require(newDocumentHash != bytes32(0) && bytes(newDocumentURI).length != 0, "Missing DID document");
         DIDRecord storage record = _records[identity];
         record.documentHash = newDocumentHash;
         record.documentURI = newDocumentURI;

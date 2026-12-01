@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import FinalWorkflow from "./FinalWorkflow";
+import { makeDIDDocument } from "../../offchain/credential.mjs";
+import { ipfsClient } from "../../offchain/storage.mjs";
 import {
   BrowserProvider,
   Contract,
@@ -18,27 +21,31 @@ const amoyNetwork = {
   chainId: "0x13882",
   chainName: "Polygon Amoy Testnet",
   nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 },
-  rpcUrls: ["https://rpc-amoy.polygon.technology/"],
+  rpcUrls: ["https://polygon-amoy-bor-rpc.publicnode.com"],
   blockExplorerUrls: ["https://amoy.polygonscan.com/"],
 };
+
+const stages = [
+  { id: "setup", label: "Setup", title: "Set up the university and student" },
+  { id: "issue", label: "Issue", title: "Issue a degree" },
+  { id: "verify", label: "Verify", title: "Verify a degree" },
+  { id: "revoke", label: "Revoke", title: "Revoke a degree" },
+];
 
 function shortAddress(address) {
   return address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "Not connected";
 }
 
-function credentialHash(value) {
-  const normalized = value.trim();
-  if (!normalized) {
-    throw new Error("Enter credential text first");
-  }
-  return keccak256(toUtf8Bytes(normalized));
-}
-
 function errorMessage(error) {
   return (
-    error?.shortMessage ||
-    error?.reason ||
+    error?.info?.error?.data?.originalError?.message ||
+    error?.info?.error?.data?.message ||
+    error?.error?.data?.originalError?.message ||
+    error?.error?.data?.message ||
     error?.info?.error?.message ||
+    error?.error?.message ||
+    error?.reason ||
+    error?.shortMessage ||
     error?.message ||
     "Transaction failed"
   ).replace(/^execution reverted: /, "");
@@ -54,11 +61,7 @@ export default function App() {
   const [activity, setActivity] = useState([]);
   const [issuerAddress, setIssuerAddress] = useState("");
   const [holderAddress, setHolderAddress] = useState("");
-  const [didDocument, setDidDocument] = useState("Group 11 student DID document");
-  const [didURI, setDidURI] = useState("ipfs://group-11-student-did-document");
-  const [credentialText, setCredentialText] = useState(
-    "Group 11 degree credential - Student 001"
-  );
+  const [stage, setStage] = useState(0);
 
   useEffect(() => {
     fetch("/deployment.json", { cache: "no-store" })
@@ -164,8 +167,9 @@ export default function App() {
     setNotice(null);
     try {
       const detail = await action();
-      setNotice({ type: "success", message: detail });
-      setActivity((items) => [{ label, detail }, ...items].slice(0, 8));
+      const invalid = detail.endsWith("INVALID");
+      setNotice({ type: invalid ? "invalid" : "success", message: detail });
+      setActivity((items) => [{ label, detail, invalid }, ...items].slice(0, 8));
     } catch (error) {
       setNotice({ type: "error", message: errorMessage(error) });
     } finally {
@@ -185,266 +189,154 @@ export default function App() {
   }
 
   async function registerDID() {
-    if (!didDocument.trim() || !didURI.trim()) {
-      throw new Error("Enter a DID document and URI");
-    }
     const { runner } = await getContext();
     const didRegistry = getContract("DIDRegistry", runner);
-    const hash = keccak256(toUtf8Bytes(didDocument.trim()));
-    await (await didRegistry.registerDID(hash, didURI.trim())).wait();
-    const active = await didRegistry.isActive(await runner.getAddress());
-    return `Student DID active: ${active}`;
-  }
-
-  async function issueCredential() {
-    if (!isAddress(holderAddress)) {
-      throw new Error("Enter a valid student address");
+    const address = await runner.getAddress();
+    const record = await didRegistry.getDID(address);
+    if (record.active) {
+      setHolderAddress(address);
+      return "Student is already registered";
     }
-    const hash = credentialHash(credentialText);
-    const { runner } = await getContext();
-    const credentialStatus = getContract("CredentialStatus", runner);
-    await (await credentialStatus.issueCredential(hash, holderAddress)).wait();
-    const valid = await credentialStatus.isValid(hash);
-    return `Credential issued and valid: ${valid}`;
-  }
-
-  async function verifyCredential(recordEvent) {
-    const hash = credentialHash(credentialText);
-    const { provider, runner } = await getContext(recordEvent);
-    const credentialStatus = getContract("CredentialStatus", recordEvent ? runner : provider);
-
-    if (recordEvent) {
-      const auditLog = getContract("VerificationLog", provider);
-      const receipt = await (await credentialStatus.verifyAndLog(hash)).wait();
-      const event = receipt.logs
-        .map((log) => {
-          try {
-            return auditLog.interface.parseLog(log);
-          } catch {
-            return null;
-          }
-        })
-        .find((entry) => entry?.name === "CredentialVerified");
-      if (!event) {
-        throw new Error("CredentialVerified event was not found");
-      }
-      return `Verification recorded: ${event.args.valid ? "VALID" : "INVALID"}`;
-    }
-
-    const valid = await credentialStatus.isValid(hash);
-    return `Credential status: ${valid ? "VALID" : "INVALID"}`;
-  }
-
-  async function revokeCredential() {
-    const hash = credentialHash(credentialText);
-    const { runner } = await getContext();
-    const credentialStatus = getContract("CredentialStatus", runner);
-    await (await credentialStatus.revokeCredential(hash)).wait();
-    const valid = await credentialStatus.isValid(hash);
-    return `Credential revoked. Valid now: ${valid}`;
+    const document = makeDIDDocument(deployment.chainId, address);
+    const cid = await ipfsClient().add(document);
+    const hash = keccak256(toUtf8Bytes(JSON.stringify(document)));
+    await (await didRegistry.registerDID(hash, `ipfs://${cid}`)).wait();
+    setHolderAddress(address);
+    return `Student DID registered · ipfs://${cid}`;
   }
 
   const networkMatches = deployment && chainId === deployment.chainId;
+  const ready = account && networkMatches;
+  const networkName = deployment?.chainId === 80002 ? "Polygon Amoy" : "Hardhat Local";
+  const currentStage = stages[stage];
+  const nextStage = stages[stage + 1];
+
+  function selectStage(index) {
+    setNotice(null);
+    setStage(index);
+  }
 
   return (
     <main className="page-shell">
       <header className="hero">
-        <div>
-          <p className="eyebrow">CSE 540 · Group 11 · Interim Demo</p>
-          <h1>Decentralized Degree Verification</h1>
-          <p className="hero-copy">
-            Follow a credential from university approval through issuance, verification and
-            revocation.
-          </p>
-        </div>
+        <h1>Decentralized Degree Verification</h1>
         <div className="wallet-panel">
-          <span>Wallet</span>
-          <strong>{shortAddress(account)}</strong>
           <span>
-            Chain {chainId ?? "-"} {networkMatches ? "· Ready" : "· Switch required"}
+            {deployment ? `${networkName} · Chain ${deployment.chainId}` : "Loading network…"}
           </span>
-          <div className="button-row">
+          {account && <strong title={account}>{shortAddress(account)}</strong>}
+          {!account && (
             <button disabled={busy} onClick={() => perform("Wallet connected", connectWallet)}>
-              Connect
+              Connect MetaMask
             </button>
+          )}
+          {account && !networkMatches && (
             <button
               className="secondary"
               disabled={busy || !deployment}
               onClick={() => perform("Network selected", switchNetwork)}
             >
-              Switch network
+              Switch to {networkName}
             </button>
-          </div>
+          )}
         </div>
       </header>
 
-      {deploymentError && <div className="notice error">{deploymentError}</div>}
-      {notice && <div className={`notice ${notice.type}`}>{notice.message}</div>}
-
-      <section className="deployment-strip">
-        <div>
-          <span>Deployment</span>
-          <strong>{deployment?.network || "Not loaded"}</strong>
-        </div>
-        <div>
-          <span>Expected chain</span>
-          <strong>{deployment?.chainId || "-"}</strong>
-        </div>
-        <div>
-          <span>Connected account</span>
-          <strong>{shortAddress(account)}</strong>
-        </div>
-      </section>
-
-      <section className="role-setup">
-        <div>
-          <p className="role">Before the workflow</p>
-          <h2>Capture stakeholder wallets</h2>
-          <p>
-            Connect the university wallet and capture it, then connect the student wallet and
-            capture it. Switch to the administrator wallet before step 1.
-          </p>
-        </div>
-        <div className="role-address">
-          <span>University</span>
-          <strong>{shortAddress(issuerAddress)}</strong>
+      <nav className="stage-nav" aria-label="Demo steps">
+        {stages.map(({ id, label }, index) => (
           <button
-            className="secondary"
-            disabled={!account}
-            onClick={() => setIssuerAddress(account)}
-          >
-            Capture current wallet
-          </button>
-        </div>
-        <div className="role-address">
-          <span>Student</span>
-          <strong>{shortAddress(holderAddress)}</strong>
-          <button
-            className="secondary"
-            disabled={!account}
-            onClick={() => setHolderAddress(account)}
-          >
-            Capture current wallet
-          </button>
-        </div>
-      </section>
-
-      <section className="workflow-grid">
-        <article className="card">
-          <div className="step-number">1</div>
-          <p className="role">Administrator</p>
-          <h2>Approve university</h2>
-          <label>
-            University wallet
-            <input
-              value={issuerAddress}
-              onChange={(event) => setIssuerAddress(event.target.value)}
-              placeholder="0x..."
-            />
-          </label>
-          <button disabled={busy} onClick={() => perform("University approved", approveIssuer)}>
-            Approve issuer
-          </button>
-        </article>
-
-        <article className="card">
-          <div className="step-number">2</div>
-          <p className="role">Student</p>
-          <h2>Register DID</h2>
-          <label>
-            DID document
-            <input value={didDocument} onChange={(event) => setDidDocument(event.target.value)} />
-          </label>
-          <label>
-            Document URI
-            <input value={didURI} onChange={(event) => setDidURI(event.target.value)} />
-          </label>
-          <button disabled={busy} onClick={() => perform("Student DID registered", registerDID)}>
-            Register DID
-          </button>
-        </article>
-
-        <article className="card">
-          <div className="step-number">3</div>
-          <p className="role">University</p>
-          <h2>Issue credential</h2>
-          <label>
-            Student wallet
-            <input
-              value={holderAddress}
-              onChange={(event) => setHolderAddress(event.target.value)}
-              placeholder="0x..."
-            />
-          </label>
-          <label>
-            Credential content
-            <textarea
-              value={credentialText}
-              onChange={(event) => setCredentialText(event.target.value)}
-              rows="3"
-            />
-          </label>
-          <button disabled={busy} onClick={() => perform("Credential issued", issueCredential)}>
-            Issue credential
-          </button>
-        </article>
-
-        <article className="card">
-          <div className="step-number">4</div>
-          <p className="role">Employer</p>
-          <h2>Verify credential</h2>
-          <p className="card-copy">
-            Check the same credential content before and after the university revokes it.
-          </p>
-          <button
+            key={id}
+            aria-current={stage === index ? "step" : undefined}
             disabled={busy}
-            onClick={() => perform("Credential checked", () => verifyCredential(false))}
+            onClick={() => selectStage(index)}
           >
-            Check validity
+            {label}
           </button>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => perform("Verification recorded", () => verifyCredential(true))}
-          >
-            Verify and log
-          </button>
-        </article>
+        ))}
+      </nav>
 
-        <article className="card">
-          <div className="step-number">5</div>
-          <p className="role">University</p>
-          <h2>Revoke credential</h2>
-          <p className="card-copy">
-            Only the original issuer can set the credential's revocation bit.
-          </p>
-          <button disabled={busy} onClick={() => perform("Credential revoked", revokeCredential)}>
-            Revoke credential
-          </button>
-        </article>
+      <section aria-labelledby="stage-title" className="stage">
+        <h2 id="stage-title">{currentStage.title}</h2>
+        {deploymentError && <div className="notice error" role="alert">{deploymentError}</div>}
+        {notice && <div className={`notice ${notice.type}`} role="status">{notice.message}</div>}
+        <div className="workflow-grid" data-stage={currentStage.id}>
+          {currentStage.id === "setup" && (
+            <>
+              <article className="card">
+                <p className="role">University</p>
+                <h3>Save the university wallet</h3>
+                <p className="card-copy">Select the university account in MetaMask.</p>
+                {issuerAddress && <strong>Saved {shortAddress(issuerAddress)}</strong>}
+                <button disabled={busy || !ready} onClick={() => setIssuerAddress(account)}>
+                  Use this wallet
+                </button>
+                <details>
+                  <summary>Enter a wallet address</summary>
+                  <label>
+                    University wallet address
+                    <input
+                      value={issuerAddress}
+                      disabled={busy}
+                      onChange={(event) => setIssuerAddress(event.target.value)}
+                      placeholder="0x..."
+                    />
+                  </label>
+                </details>
+              </article>
 
-        <article className="card activity-card">
-          <div className="step-number">6</div>
-          <p className="role">Demo log</p>
-          <h2>Session activity</h2>
-          {activity.length === 0 ? (
-            <p className="card-copy">Completed stakeholder actions appear here.</p>
-          ) : (
-            <ol className="activity-list">
-              {activity.map((item, index) => (
-                <li key={`${item.label}-${index}`}>
-                  <strong>{item.label}</strong>
-                  <span>{item.detail}</span>
-                </li>
-              ))}
-            </ol>
+              <article className="card">
+                <p className="role">Administrator</p>
+                <h3>Approve the university</h3>
+                <p className="card-copy">Switch to the administrator account to allow the university to issue degrees.</p>
+                <button disabled={busy || !ready || !isAddress(issuerAddress)} onClick={() => perform("University approved", approveIssuer)}>
+                  Approve university
+                </button>
+              </article>
+
+              <article className="card">
+                <p className="role">Student</p>
+                <h3>Register as a student</h3>
+                <p className="card-copy">Switch to the student account to register its digital identity.</p>
+                {holderAddress && <strong>Saved {shortAddress(holderAddress)}</strong>}
+                <button disabled={busy || !ready} onClick={() => perform("Student DID registered", registerDID)}>
+                  Register this wallet
+                </button>
+              </article>
+            </>
           )}
-        </article>
+
+          <FinalWorkflow
+            stage={currentStage.id}
+            deployment={deployment} account={account} chainId={chainId} holderAddress={holderAddress}
+            setHolderAddress={setHolderAddress} busy={busy} perform={perform}
+            getContext={getContext} getContract={getContract}
+          />
+        </div>
+        {nextStage && (
+          <button className="secondary stage-next" disabled={busy} onClick={() => selectStage(stage + 1)}>
+            Next: {nextStage.label}
+          </button>
+        )}
       </section>
+
+      <details className="card activity-card">
+        <summary>Session activity</summary>
+        {activity.length === 0 ? (
+          <p className="card-copy">Completed actions will appear here.</p>
+        ) : (
+          <ol className="activity-list">
+            {activity.map((item, index) => (
+              <li key={`${item.label}-${index}`}>
+                <strong>{item.label}</strong>
+                <span className={item.invalid ? "invalid" : undefined}>{item.detail}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </details>
 
       <footer>
-        Credential content stays off-chain. Only hashes, role state and revocation status are
-        recorded on-chain.
+        Degree claims stay off-chain. The public registry records commitments, wallet addresses and status.
       </footer>
     </main>
   );

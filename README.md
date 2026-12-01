@@ -1,152 +1,63 @@
 # Decentralized Degree Verification
 
-CSE 540: Engineering Blockchain Applications, Fall B 2026, Project Group 11
+CSE 540 · Group 11
 
-## What this project is
+Universities issue and sign synthetic degree credentials. Students hold them and share selected claims or prove their degree meets a threshold. Employers can verify those presentations using on-chain issuer, DID and revocation information without contacting the university.
 
-When someone applies for a job or another degree, the employer has to check that their degree is real. Today that usually means emailing the registrar or trusting an uploaded PDF, which is slow and easy to fake. Students also end up sharing their whole transcript just to prove one thing.
+The four Solidity contracts handle issuer permissions, DID documents and controller rotation, anchored credential status, and audit events. The React/MetaMask app handles signing and presentation. A Kubo node stores public DID documents and encrypted credential backups. The Circom circuit and snarkjs prove that the holder knows an issuer-committed degree level of Master’s or higher.
 
-We are building a dApp where:
+![Project architecture](docs/architecture.png)
 
-- **Students (holders)** own their credentials and choose what to share.
-- **Universities (issuers)** record a hash of each credential on the blockchain and can revoke it later.
-- **Employers or other schools (verifiers)** can check a credential at any time without contacting the university.
+## Local setup
 
-No personal data goes on-chain. The blockchain only stores hashes, roles and a revocation bit for each credential. The actual credential remains off-chain; encrypted IPFS backup is planned for the final milestone.
-
-![Architecture](docs/architecture.png)
-
-## Smart contracts
-
-| Contract | What it does |
-|---|---|
-| `IssuerAccessControl` | The admin approves or removes universities that can issue credentials (built on OpenZeppelin `AccessControl`). |
-| `DIDRegistry` | Students register a DID with a link to their DID document (keys and service endpoints, stored on IPFS) and its hash. They can update it, rotate keys or deactivate the DID. |
-| `CredentialStatus` | Universities anchor credential hashes and revoke them. Revocation is one bit in a per-issuer bitmap, so it stays cheap. |
-| `VerificationLog` | Audit trail of issue, revoke and verify events. Only `CredentialStatus` can write to it. |
-
-The interfaces for each contract are in `contracts/interfaces/`. They show every function signature and event, so the frontend and off-chain parts can be built against them while the contracts are still changing.
-
-### How a credential moves through the system
-
-1. The student uploads their DID document to IPFS and calls `registerDID(hash, "ipfs://...")` on `DIDRegistry`.
-2. The admin calls `addIssuer()` to approve the university.
-3. The university signs the credential off-chain, then calls `issueCredential(hash, student)`.
-4. An employer gets the credential from the student, hashes it, and calls `isValid(hash)`, or `verifyAndLog(hash)` to also leave a record.
-5. If needed, the university calls `revokeCredential(hash)` and the credential stops being valid.
-
-## Repository layout
-
-```
-contracts/
-  interfaces/       contract interfaces (signatures and events)
-  access/           IssuerAccessControl
-  DIDRegistry.sol
-  CredentialStatus.sol
-  VerificationLog.sol
-scripts/deploy.js   deploys all four contracts and links them
-scripts/demo.js     runs the complete stakeholder workflow
-test/               integration and contract tests
-frontend/           React, Ethers.js and MetaMask demo
-offchain/           credential signing, selective disclosure, IPFS (planned)
-docs/               architecture diagram
-```
-
-## Setup
-
-You need **Node.js 18 or newer** and **npm**. MetaMask is needed for the browser workflow but not for the terminal demo or tests.
+Use Node.js 22 or 24, npm, a [Kubo IPFS node](https://docs.ipfs.tech/install/command-line/), and the MetaMask browser extension for the web demo.
 
 ```bash
-git clone https://github.com/amoghranavade/GR-11-Decentralized-Degree-Verification-Blockchain.git
-cd GR-11-Decentralized-Degree-Verification-Blockchain
-npm install
+npm ci
 npm run frontend:install
+npm run proof:build
 ```
 
-Main dependencies:
+Initialize Kubo once with `ipfs init`. Run `ipfs daemon --offline` and keep it running. The project's default loopback RPC endpoint is `http://127.0.0.1:5001`. Set `KUBO_RPC_URL` in the root `.env` if using another endpoint. The offline node is sufficient for the demo and only serves data stored on that node.
 
-- Hardhat (compile, test, deploy)
-- OpenZeppelin Contracts (`AccessControl`)
-- dotenv (reads the RPC URL and private key from `.env`)
-- React, Ethers.js and Vite (frontend)
-
-## Compile and test
+Run the full final workflow on a fresh Hardhat network without MetaMask:
 
 ```bash
-npx hardhat compile
-npx hardhat test
+npm run demo:final
 ```
 
-## Interim stakeholder demo
+For the browser demo, run `npm run node` in one terminal, `npm run deploy:local` in a second, then `npm run frontend` in a third. Open the Vite URL and follow the role-by-role walkthrough in the [frontend README](frontend/README.md).
 
-Run the deterministic terminal demo without MetaMask or a separate blockchain process:
+## Tests and benchmarks
 
 ```bash
-npm run demo
+npm test
+npm run test:final
+npm run frontend:build
+BENCHMARK_IPFS=1 BENCHMARK_OUT=results/local-benchmark.json npm run benchmark
 ```
 
-It deploys the contracts on an ephemeral Hardhat network and demonstrates:
+The benchmark uses receipt gas and up to 1,000 anchored credentials on a disposable Hardhat chain. It records the revocation bitmap boundary, read-only status latency, an in-process lookup baseline, proof timings, payload sizes, and optional Kubo timings. Keep Kubo running for `BENCHMARK_IPFS=1` and generate the proof artifacts first. [Local benchmark results](results/local-benchmark.json) were collected on a Mac with a loopback Kubo node. These timings do not represent Amoy or a live registrar.
 
-1. The administrator approves a university.
-2. A student registers an active DID.
-3. The university issues a credential.
-4. An employer verifies the credential as valid.
-5. Unauthorized issuance is rejected.
-6. The university revokes the credential.
-7. The employer verifies the credential as invalid.
+## Polygon Amoy
 
-The script exits with an error if any expected result or verification event is missing.
+1. Copy `.env.example` to `.env`. Set `AMOY_RPC_URL` and the `PRIVATE_KEY` of a dedicated test wallet with test POL.
+2. Run `npm run deploy:amoy`. The script writes public deployment evidence to `deployments/amoy.json` and the frontend addresses and ABIs to `frontend/public/deployment.json`.
+3. Other team members can use that public manifest with `npm run use:amoy`. Connect MetaMask to Amoy, chain ID `80002`.
+4. For the automated smoke workflow, fund three additional dedicated wallets with test POL and set `UNIVERSITY_PRIVATE_KEY`, `STUDENT_PRIVATE_KEY`, and `EMPLOYER_PRIVATE_KEY` in `.env`. Run `RUN_AMOY_SMOKE=1 npm run demo:amoy` with the proof artifacts built and Kubo running. It writes public transaction evidence to `deployments/amoy-smoke.json`.
 
-## Deploy
+Commit only the public deployment and smoke manifests. Keep `.env`, private credential exports and backup keys private. Use synthetic credentials throughout.
 
-**Local Hardhat network and frontend:**
+## Design notes
 
-```bash
-npm run node
-```
-
-In a second terminal:
-
-```bash
-npm run deploy:local
-```
-
-The deployment writes contract addresses and ABIs to the frontend configuration. In a third terminal:
-
-```bash
-npm run frontend
-```
-
-Connect MetaMask to `http://127.0.0.1:8545` with chain ID `31337`. Use only the local test accounts printed by Hardhat. Switch between administrator, university, student and employer accounts as the workflow moves between stakeholders.
-
-**Polygon Amoy testnet:**
-
-Amoy does not require a separate Polygon account. Use dedicated test-only MetaMask wallets and never reuse wallets that hold real assets. One funded wallet is enough to deploy. For the complete stakeholder workflow, the administrator, university and student wallets need test POL, and the employer wallet also needs test POL when calling `verifyAndLog()`.
-
-1. Copy `.env.example` to `.env`.
-2. Set `AMOY_RPC_URL` and the private key of the dedicated test wallet.
-3. Add Polygon Amoy to MetaMask using chain ID `80002` and currency `POL`.
-4. Get test POL from the [Polygon faucet](https://faucet.polygon.technology/).
-5. Run:
-
-```bash
-npm run deploy:amoy
-```
-
-The script prints each contract address and updates the frontend deployment configuration. A Polygonscan account is not needed for deployment. Never commit `.env` or a private key.
-
-## Current status
-
-The smart contracts, interfaces, local deployment, stakeholder demo and initial React/MetaMask integration are implemented. The interim workflow covers issuer approval, DID registration, credential issuance, verification, revocation and audit events.
-
-Work still in progress includes off-chain W3C credential signing, selective disclosure, encrypted IPFS storage, the ZKP demo, Amoy deployment evidence, gas measurements and the final scalability and privacy analysis.
-
-## Team
+- `CredentialStatus.isValid` reports whether an anchor exists and remains unrevoked, and `verifyAndLog` logs that status. The full verifier also checks issuer and holder authority and the supplied presentation.
+- `test/` covers contract permissions, DID lifecycle, cross-word revocation, signature and disclosure integrity, encryption, and the real circuit. `npm run demo` retains the interim contract-only smoke flow.
+- See the [off-chain protocol](offchain/README.md) for the format, decision rules, and privacy limitations. Public addresses and anchors are potentially linkable. The custom VC-style envelope and local Groth16 setup are scoped to the prototype.
 
 | Member | Area |
-|---|---|
-| Amatya Katyayan | DIDRegistry and access control |
-| Amogh Prasad Ranavade | Frontend and integration |
-| Harsh Patel | CredentialStatus and VerificationLog |
-| Isha Nimesh Shah | Off-chain layer (signing, selective disclosure, IPFS) |
-| Siddhi Pramod Chaudhari | ZKP demo, deployment and gas reporting |
+| --- | --- |
+| Amatya Katyayan | DID registry and issuer access control |
+| Amogh Prasad Ranavade | Frontend and end-to-end integration |
+| Harsh Patel | Credential status and verification log |
+| Isha Nimesh Shah | Credential signing, selective disclosure and encrypted IPFS |
+| Siddhi Pramod Chaudhari | ZKP, Amoy deployment and gas reporting |

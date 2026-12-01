@@ -1,5 +1,7 @@
 node_modules/
 .env
+.env.*
+!.env.example
 cache/
 artifacts/
 typechain-types/
@@ -7,4 +9,6 @@ coverage/
 coverage.json
 frontend/dist/
 frontend/public/deployment.json
+frontend/public/proof/
+private-degree-*.json
 .DS_Store

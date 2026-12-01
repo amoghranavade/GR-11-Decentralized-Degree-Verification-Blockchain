@@ -1,0 +1,276 @@
+{
+  "environment": {
+    "timestamp": "2026-11-28T20:35:00.929Z",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "node": "v24.13.0",
+    "hardhat": "2.29.1",
+    "compiler": "solc 0.8.24, optimizer 200",
+    "chainId": 31337,
+    "sourceBaseCommit": "3e1498927fc88e1849753b75b50eeb1921460adc",
+    "dirtyTree": true
+  },
+  "notes": "Receipt gas excludes fees. eth_call is read-only. The Map baseline is an in-process lookup without network or registrar overhead. First proof sample includes library initialization.",
+  "gasUnits": {
+    "deploy IssuerAccessControl": {
+      "samples": 1,
+      "min": 388511,
+      "mean": 388511,
+      "max": 388511
+    },
+    "deploy DIDRegistry": {
+      "samples": 1,
+      "min": 748484,
+      "mean": 748484,
+      "max": 748484
+    },
+    "deploy VerificationLog": {
+      "samples": 1,
+      "min": 320758,
+      "mean": 320758,
+      "max": 320758
+    },
+    "deploy CredentialStatus": {
+      "samples": 1,
+      "min": 637691,
+      "mean": 637691,
+      "max": 637691
+    },
+    "VerificationLog.setWriter": {
+      "samples": 1,
+      "min": 44094,
+      "mean": 44094,
+      "max": 44094
+    },
+    "registerDID": {
+      "samples": 5,
+      "min": 182987,
+      "mean": 182987,
+      "max": 182987
+    },
+    "updateDocument": {
+      "samples": 5,
+      "min": 49218,
+      "mean": 49218,
+      "max": 49218
+    },
+    "changeController": {
+      "samples": 5,
+      "min": 34393,
+      "mean": 34393,
+      "max": 34393
+    },
+    "deactivateDID": {
+      "samples": 5,
+      "min": 30507,
+      "mean": 30507,
+      "max": 30507
+    },
+    "addIssuer": {
+      "samples": 5,
+      "min": 48823,
+      "mean": 48823,
+      "max": 48823
+    },
+    "removeIssuer": {
+      "samples": 5,
+      "min": 26802,
+      "mean": 26802,
+      "max": 26802
+    },
+    "issueCredential": {
+      "samples": 1000,
+      "min": 110526,
+      "mean": 113321.724,
+      "max": 113326
+    },
+    "revokeCredential": {
+      "samples": 5,
+      "min": 39734,
+      "mean": 46581.2,
+      "max": 56846
+    },
+    "verifyAndLog": {
+      "samples": 5,
+      "min": 36628,
+      "mean": 36628,
+      "max": 36628
+    }
+  },
+  "scalability": [
+    {
+      "credentials": 1,
+      "hardhatViewMs": {
+        "samples": 30,
+        "min": 0.1037499999999909,
+        "mean": 0.15443746666666888,
+        "max": 0.7457909999999401
+      },
+      "inMemoryLookupMs": {
+        "samples": 30,
+        "min": 0.00008400000001529406,
+        "mean": 0.00023616666666536427,
+        "max": 0.0005000000001018634
+      }
+    },
+    {
+      "credentials": 10,
+      "hardhatViewMs": {
+        "samples": 30,
+        "min": 0.10704200000009223,
+        "mean": 0.12261539999999134,
+        "max": 0.1711249999999609
+      },
+      "inMemoryLookupMs": {
+        "samples": 30,
+        "min": 0.00008400000001529406,
+        "mean": 0.0002348666666648569,
+        "max": 0.0009999999999763531
+      }
+    },
+    {
+      "credentials": 100,
+      "hardhatViewMs": {
+        "samples": 30,
+        "min": 0.10224999999991269,
+        "mean": 0.142269466666653,
+        "max": 0.3940420000000131
+      },
+      "inMemoryLookupMs": {
+        "samples": 30,
+        "min": 0.00024999999993724487,
+        "mean": 0.0005888666666692188,
+        "max": 0.0019170000000485743
+      }
+    },
+    {
+      "credentials": 256,
+      "hardhatViewMs": {
+        "samples": 30,
+        "min": 0.09729200000003857,
+        "mean": 0.11389989999999367,
+        "max": 0.16579200000001038
+      },
+      "inMemoryLookupMs": {
+        "samples": 30,
+        "min": 0.00008300000001781882,
+        "mean": 0.0003471000000142036,
+        "max": 0.0008339999999407155
+      }
+    },
+    {
+      "credentials": 1000,
+      "hardhatViewMs": {
+        "samples": 30,
+        "min": 0.09916599999996834,
+        "mean": 0.1567444333333166,
+        "max": 1.3860829999998714
+      },
+      "inMemoryLookupMs": {
+        "samples": 30,
+        "min": 0.00008299999990413198,
+        "mean": 0.00037499999998544806,
+        "max": 0.0013330000001587905
+      }
+    }
+  ],
+  "bitmap": [
+    {
+      "index": 0,
+      "word": 0,
+      "issueGas": 110526,
+      "revokeGas": 56846
+    },
+    {
+      "index": 1,
+      "word": 0,
+      "issueGas": 113326,
+      "revokeGas": 39746
+    },
+    {
+      "index": 255,
+      "word": 0,
+      "issueGas": 113314,
+      "revokeGas": 39734
+    },
+    {
+      "index": 256,
+      "word": 1,
+      "issueGas": 113314,
+      "revokeGas": 56834
+    },
+    {
+      "index": 257,
+      "word": 1,
+      "issueGas": 113326,
+      "revokeGas": 39746
+    }
+  ],
+  "measurements": [
+    {
+      "proveMs": 306.53708300000017,
+      "verifyMs": 464.750125,
+      "credentialBytes": 2129,
+      "selectivePresentationBytes": 1232,
+      "proofPresentationBytes": 1825,
+      "proofBytes": 724,
+      "encryptedBackupBytes": 4355,
+      "ipfsRoundTrip": {
+        "uploadMs": 34.503584000000046,
+        "retrievalMs": 1.457583999999997
+      }
+    },
+    {
+      "proveMs": 231.92187500000023,
+      "verifyMs": 7.4562919999998485,
+      "credentialBytes": 2129,
+      "selectivePresentationBytes": 1232,
+      "proofPresentationBytes": 1827,
+      "proofBytes": 726,
+      "encryptedBackupBytes": 4355,
+      "ipfsRoundTrip": {
+        "uploadMs": 15.303791999999703,
+        "retrievalMs": 0.6323750000001382
+      }
+    },
+    {
+      "proveMs": 241.42200000000003,
+      "verifyMs": 7.191666000000168,
+      "credentialBytes": 2130,
+      "selectivePresentationBytes": 1233,
+      "proofPresentationBytes": 1825,
+      "proofBytes": 723,
+      "encryptedBackupBytes": 4357,
+      "ipfsRoundTrip": {
+        "uploadMs": 17.50737500000014,
+        "retrievalMs": 0.6266660000001139
+      }
+    },
+    {
+      "proveMs": 233.31341699999984,
+      "verifyMs": 5.923000000000229,
+      "credentialBytes": 2130,
+      "selectivePresentationBytes": 1233,
+      "proofPresentationBytes": 1823,
+      "proofBytes": 721,
+      "encryptedBackupBytes": 4357,
+      "ipfsRoundTrip": {
+        "uploadMs": 19.52520800000002,
+        "retrievalMs": 0.5955829999998059
+      }
+    },
+    {
+      "proveMs": 231.79383400000006,
+      "verifyMs": 7.245957999999973,
+      "credentialBytes": 2129,
+      "selectivePresentationBytes": 1232,
+      "proofPresentationBytes": 1825,
+      "proofBytes": 724,
+      "encryptedBackupBytes": 4355,
+      "ipfsRoundTrip": {
+        "uploadMs": 16.28358399999979,
+        "retrievalMs": 0.738999999999578
+      }
+    }
+  ]
+}

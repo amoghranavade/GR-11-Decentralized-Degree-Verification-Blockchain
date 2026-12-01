@@ -7,25 +7,26 @@ async function deploySystem() {
   const accessControl = await ethers.deployContract("IssuerAccessControl", [admin.address]);
   const didRegistry = await ethers.deployContract("DIDRegistry");
   const auditLog = await ethers.deployContract("VerificationLog");
+  await Promise.all([
+    accessControl.waitForDeployment(),
+    didRegistry.waitForDeployment(),
+    auditLog.waitForDeployment(),
+  ]);
   const credentialStatus = await ethers.deployContract("CredentialStatus", [
     await accessControl.getAddress(),
     await didRegistry.getAddress(),
     await auditLog.getAddress(),
   ]);
 
-  await Promise.all([
-    accessControl.waitForDeployment(),
-    didRegistry.waitForDeployment(),
-    auditLog.waitForDeployment(),
-    credentialStatus.waitForDeployment(),
-  ]);
-  await auditLog.setWriter(await credentialStatus.getAddress());
+  await credentialStatus.waitForDeployment();
+  const writerLinkReceipt = await (await auditLog.setWriter(await credentialStatus.getAddress())).wait();
 
   return {
     accessControl,
     didRegistry,
     auditLog,
     credentialStatus,
+    writerLinkReceipt,
     admin,
     university,
     student,
