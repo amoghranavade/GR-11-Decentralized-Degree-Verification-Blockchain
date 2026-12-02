@@ -29,7 +29,7 @@
       "gasUsed": "320758"
     },
     "CredentialStatus": {
-      "address": "0xD9419AA96734b46293A909A04942B4Cd2519486f",
+      "address": "0xD9419AA96734b46293A909A04942B4Cd2519486",
       "explorer": "https://amoy.polygonscan.com/address/0xD9419AA96734b46293A909A04942B4Cd2519486f",
       "transactionHash": "0x8db93ed33d764eb218e5c517081eef413a812a3f4ba1f2b02bb0156c17580cce",
       "transactionUrl": "https://amoy.polygonscan.com/tx/0x8db93ed33d764eb218e5c517081eef413a812a3f4ba1f2b02bb0156c17580cce",
