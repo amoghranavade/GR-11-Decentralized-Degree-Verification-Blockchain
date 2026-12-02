@@ -201,10 +201,13 @@ export default function App() {
     return `University approved: ${approved}`;
   }
 
-  async function publishDIDDocument(address) {
-    const document = makeDIDDocument(deployment.chainId, address);
-    const cid = await ipfsClient().add(document);
-    return { hash: keccak256(toUtf8Bytes(JSON.stringify(document))), uri: `ipfs://${cid}` };
+  function didDocument(address, controller) {
+    const document = makeDIDDocument(deployment.chainId, address, controller);
+    return { document, hash: keccak256(toUtf8Bytes(JSON.stringify(document))) };
+  }
+
+  async function pinDocument(document) {
+    return `ipfs://${await ipfsClient().add(document)}`;
   }
 
   async function registerDID() {
@@ -216,20 +219,21 @@ export default function App() {
       setHolderAddress(address);
       return "Student is already registered";
     }
-    const { hash, uri } = await publishDIDDocument(address);
+    const { document, hash } = didDocument(address);
+    const uri = await pinDocument(document);
     await (await didRegistry.registerDID(hash, uri)).wait();
     setHolderAddress(address);
     return `Student DID registered · ${uri}`;
   }
 
   // The DID stays tied to the student's original address even after control moves to
-  // another wallet, so these actions look up the saved student address first.
+  // another wallet, so these actions use the student DID address from the form.
   async function controlledDID() {
     const { runner } = await getContext();
     const wallet = await runner.getAddress();
     const identity = holderAddress || wallet;
     if (!isAddress(identity)) {
-      throw new Error("Register the student or enter their wallet first");
+      throw new Error("Enter the student DID address");
     }
     const didRegistry = getContract("DIDRegistry", runner);
     const record = await didRegistry.getDID(identity);
@@ -239,14 +243,18 @@ export default function App() {
     if (getAddress(record.controller) !== getAddress(wallet)) {
       throw new Error("Switch to the wallet that controls this DID");
     }
-    return { didRegistry, identity };
+    return { didRegistry, identity, record, wallet };
   }
 
   async function updateDIDDocument() {
-    const { didRegistry, identity } = await controlledDID();
-    const { hash, uri } = await publishDIDDocument(identity);
+    const { didRegistry, identity, record, wallet } = await controlledDID();
+    const { document, hash } = didDocument(identity, wallet);
+    if (hash === record.documentHash) {
+      return "DID document already lists this wallet";
+    }
+    const uri = await pinDocument(document);
     await (await didRegistry.updateDocument(identity, hash, uri)).wait();
-    return `DID document updated · ${uri}`;
+    return `DID document now lists ${shortAddress(wallet)} · ${uri}`;
   }
 
   async function rotateController() {
@@ -256,7 +264,7 @@ export default function App() {
     const { didRegistry, identity } = await controlledDID();
     await (await didRegistry.changeController(identity, newController)).wait();
     setNewController("");
-    return `DID control moved to ${shortAddress(newController)}`;
+    return `DID control moved to ${shortAddress(newController)}. Switch to it and update the DID document`;
   }
 
   async function deactivateDID() {
@@ -386,6 +394,15 @@ export default function App() {
                   <section>
                     <h3>Student</h3>
                     <p className="card-copy">Use the wallet that currently controls the student DID.</p>
+                    <label>
+                      Student DID address
+                      <input
+                        value={holderAddress}
+                        disabled={busy}
+                        onChange={(event) => setHolderAddress(event.target.value)}
+                        placeholder="0x..."
+                      />
+                    </label>
                     <button
                       className="secondary"
                       disabled={busy || !ready}

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { isAddress } from "ethers";
 import { makeDIDDocument } from "./credential.mjs";
 import { isCID, isEncryptedBackup } from "./storage.mjs";
 
@@ -7,7 +8,9 @@ const api = "/api/credential-ipfs";
 
 function isPublicDID(value) {
   const match = typeof value?.id === "string" && /^did:degree:(31337|80002):(0x[0-9a-f]{40})$/.exec(value.id);
-  return Boolean(match) && isDeepStrictEqual(value, makeDIDDocument(Number(match[1]), match[2]));
+  const controller = String(value?.verificationMethod?.[0]?.blockchainAccountId ?? "").split(":")[2];
+  return Boolean(match) && isAddress(controller)
+    && isDeepStrictEqual(value, makeDIDDocument(Number(match[1]), match[2], controller));
 }
 
 export function kuboClient(endpoint = "http://127.0.0.1:5001") {
