@@ -58,7 +58,6 @@ export default function App() {
   const [chainId, setChainId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
-  const [activity, setActivity] = useState([]);
   const [issuerAddress, setIssuerAddress] = useState("");
   const [holderAddress, setHolderAddress] = useState("");
   const [stage, setStage] = useState(0);
@@ -162,14 +161,12 @@ export default function App() {
     return new Contract(configuration.address, configuration.abi, runner);
   }
 
-  async function perform(label, action) {
+  async function perform(action) {
     setBusy(true);
     setNotice(null);
     try {
       const detail = await action();
-      const invalid = detail.endsWith("INVALID");
-      setNotice({ type: invalid ? "invalid" : "success", message: detail });
-      setActivity((items) => [{ label, detail, invalid }, ...items].slice(0, 8));
+      if (detail) setNotice({ type: "success", message: detail });
     } catch (error) {
       setNotice({ type: "error", message: errorMessage(error) });
     } finally {
@@ -209,7 +206,6 @@ export default function App() {
   const ready = account && networkMatches;
   const networkName = deployment?.chainId === 80002 ? "Polygon Amoy" : "Hardhat Local";
   const currentStage = stages[stage];
-  const nextStage = stages[stage + 1];
 
   function selectStage(index) {
     setNotice(null);
@@ -226,7 +222,7 @@ export default function App() {
           </span>
           {account && <strong title={account}>{shortAddress(account)}</strong>}
           {!account && (
-            <button disabled={busy} onClick={() => perform("Wallet connected", connectWallet)}>
+            <button disabled={busy} onClick={() => perform(connectWallet)}>
               Connect MetaMask
             </button>
           )}
@@ -234,7 +230,7 @@ export default function App() {
             <button
               className="secondary"
               disabled={busy || !deployment}
-              onClick={() => perform("Network selected", switchNetwork)}
+              onClick={() => perform(switchNetwork)}
             >
               Switch to {networkName}
             </button>
@@ -262,13 +258,15 @@ export default function App() {
         <div className="workflow-grid" data-stage={currentStage.id}>
           {currentStage.id === "setup" && (
             <>
-              <article className="card">
-                <p className="role">University</p>
-                <h3>Save the university wallet</h3>
-                <p className="card-copy">Select the university account in MetaMask.</p>
-                {issuerAddress && <strong>Saved {shortAddress(issuerAddress)}</strong>}
+              <article className="card setup-card" aria-labelledby="setup-university">
+                <div className="setup-card-body">
+                  <p className="role">University</p>
+                  <h3 id="setup-university">Save the university wallet</h3>
+                  <p className="card-copy">Select the university account in MetaMask.</p>
+                  {issuerAddress && <strong>Saved {shortAddress(issuerAddress)}</strong>}
+                </div>
                 <button disabled={busy || !ready} onClick={() => setIssuerAddress(account)}>
-                  Use this wallet
+                  Register wallet
                 </button>
                 <details>
                   <summary>Enter a wallet address</summary>
@@ -284,23 +282,39 @@ export default function App() {
                 </details>
               </article>
 
-              <article className="card">
-                <p className="role">Administrator</p>
-                <h3>Approve the university</h3>
-                <p className="card-copy">Switch to the administrator account to allow the university to issue degrees.</p>
-                <button disabled={busy || !ready || !isAddress(issuerAddress)} onClick={() => perform("University approved", approveIssuer)}>
+              <article className="card setup-card" aria-labelledby="setup-administrator">
+                <div className="setup-card-body">
+                  <p className="role">Administrator</p>
+                  <h3 id="setup-administrator">Approve the university</h3>
+                  <p className="card-copy">Switch to the administrator account to allow the university to issue degrees.</p>
+                </div>
+                <button disabled={busy || !ready || !isAddress(issuerAddress)} onClick={() => perform(approveIssuer)}>
                   Approve university
                 </button>
               </article>
 
-              <article className="card">
-                <p className="role">Student</p>
-                <h3>Register as a student</h3>
-                <p className="card-copy">Switch to the student account to register its digital identity.</p>
-                {holderAddress && <strong>Saved {shortAddress(holderAddress)}</strong>}
-                <button disabled={busy || !ready} onClick={() => perform("Student DID registered", registerDID)}>
-                  Register this wallet
+              <article className="card setup-card" aria-labelledby="setup-student">
+                <div className="setup-card-body">
+                  <p className="role">Student</p>
+                  <h3 id="setup-student">Register as a student</h3>
+                  <p className="card-copy">Switch to the student account to register its digital identity.</p>
+                  {isAddress(holderAddress) && <strong title={holderAddress}>Saved {shortAddress(holderAddress)}</strong>}
+                </div>
+                <button disabled={busy || !ready} onClick={() => perform(registerDID)}>
+                  Register wallet
                 </button>
+                <details>
+                  <summary>Enter a wallet address</summary>
+                  <label>
+                    Already-registered student wallet address
+                    <input
+                      value={holderAddress}
+                      disabled={busy}
+                      onChange={(event) => setHolderAddress(event.target.value.trim())}
+                      placeholder="0x..."
+                    />
+                  </label>
+                </details>
               </article>
             </>
           )}
@@ -312,32 +326,7 @@ export default function App() {
             getContext={getContext} getContract={getContract}
           />
         </div>
-        {nextStage && (
-          <button className="secondary stage-next" disabled={busy} onClick={() => selectStage(stage + 1)}>
-            Next: {nextStage.label}
-          </button>
-        )}
       </section>
-
-      <details className="card activity-card">
-        <summary>Session activity</summary>
-        {activity.length === 0 ? (
-          <p className="card-copy">Completed actions will appear here.</p>
-        ) : (
-          <ol className="activity-list">
-            {activity.map((item, index) => (
-              <li key={`${item.label}-${index}`}>
-                <strong>{item.label}</strong>
-                <span className={item.invalid ? "invalid" : undefined}>{item.detail}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </details>
-
-      <footer>
-        Degree claims stay off-chain. The public registry records commitments, wallet addresses and status.
-      </footer>
     </main>
   );
 }

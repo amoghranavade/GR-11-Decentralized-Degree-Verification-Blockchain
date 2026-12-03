@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrowserProvider, Contract, getAddress, isHexString } from "ethers";
+import { BrowserProvider, Contract, getAddress, isAddress, isHexString } from "ethers";
 import {
   credentialDomain, degreeLevels, fields, makePresentation,
   newChallenge, signCredential, validateCredential, verifyPresentation,
@@ -188,7 +188,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
       verified.valid &&= event.args.valid;
     }
     setResult({ ...verified, mode: verifierRequest.mode });
-    return `Credential status: ${verified.valid ? "VALID" : "INVALID"}`;
+    if (log) return "Verification recorded on-chain";
   }
 
   async function revoke() {
@@ -233,7 +233,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
                 ))}
               </div>
             </details>
-            <button disabled={disabled || !holderAddress} onClick={() => perform("Credential issued", issue)}>
+            <button disabled={disabled || !isAddress(holderAddress)} onClick={() => perform(issue)}>
               {pending ? "Retry issuing" : "Issue credential"}
             </button>
             {pending && <button className="secondary" disabled={busy} onClick={() => setPending(null)}>Discard signature</button>}
@@ -248,16 +248,16 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
         {issued && (!isHolder || issued !== holderCredential) && <>
           <p className="card-copy">Switch to the student account to receive it.</p>
           <button disabled={disabled} onClick={() =>
-            perform("Credential received", async () => { await loadHolderCredential(issued); return "Credential signature checked"; })}>
+            perform(async () => { await loadHolderCredential(issued); return "Credential signature checked"; })}>
             Receive credential
           </button>
         </>}
-        {isHolder && <button className="secondary" disabled={disabled} onClick={() => perform("Encrypted IPFS backup", storeBackup)}>
+        {isHolder && <button className="secondary" disabled={disabled} onClick={() => perform(storeBackup)}>
           Back up to IPFS
         </button>}
         {backup && isHolder && (
           <button className="secondary" disabled={disabled} onClick={() =>
-            perform("IPFS backup restored", () => restore(async () => backup))}>Restore from IPFS</button>
+            perform(() => restore(async () => backup))}>Restore from IPFS</button>
         )}
       </article>
 
@@ -271,7 +271,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
             <option value="proof">Master’s degree or higher</option>
           </select>
         </label>
-        <button disabled={disabled} onClick={() => perform("Degree check requested", createRequest)}>Request a check</button>
+        <button disabled={disabled} onClick={() => perform(createRequest)}>Request a check</button>
       </article>
 
       <article className="card" hidden={stage !== "verify"}>
@@ -290,7 +290,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
           ))}
         </fieldset>}
         {isHolder && holderRequest?.mode === "proof" && <p className="card-copy">Prove you have a master’s degree or higher.</p>}
-        {isHolder && holderRequest && <button disabled={disabled} onClick={() => perform("Response ready", present)}>
+        {isHolder && holderRequest && <button disabled={disabled} onClick={() => perform(present)}>
           Sign and share
         </button>}
       </article>
@@ -301,13 +301,13 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
         {!presentation && <p className="card-copy">Waiting for the student to share their response.</p>}
         {presentation && !isRequestVerifier && <p className="card-copy">Switch back to the account that requested this check.</p>}
         {presentation && isRequestVerifier && <>
-          <button disabled={disabled} onClick={() => perform("Degree checked", () => verify(false))}>
+          <button disabled={disabled} onClick={() => perform(() => verify(false))}>
             Check validity
           </button>
           <details>
             <summary>Record this check on-chain</summary>
             <button className="secondary" disabled={disabled} onClick={() =>
-              perform("Status check logged", () => verify(true))}>Check and log on-chain</button>
+              perform(() => verify(true))}>Check and log on-chain</button>
           </details>
         </>}
         {result && isRequestVerifier && <div className={`notice ${result.valid ? "success" : "invalid"}`} role="status">
@@ -321,7 +321,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
         <p className="role">University</p>
         <h3>Revoke the credential</h3>
         <p className="card-copy">Switch to the issuing university account. After revoking, return to Verify and check the same response again.</p>
-        <button disabled={disabled || !revokeHash} onClick={() => perform("Credential revoked", revoke)}>Revoke credential</button>
+        <button disabled={disabled || !revokeHash} onClick={() => perform(revoke)}>Revoke credential</button>
       </article>
 
       <details className="card file-options" hidden={stage === "setup"}>
@@ -338,13 +338,13 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
           <section>
             <h3>Student</h3>
             <ImportJSON label="Open private credential" disabled={disabled} onRead={(read) =>
-              perform("Credential received", async () => { await loadHolderCredential(await read()); return "Credential signature checked"; })} />
+              perform(async () => { await loadHolderCredential(await read()); return "Credential signature checked"; })} />
             <ImportJSON label="Open private backup key" disabled={disabled} onRead={(read) =>
-              perform("IPFS backup restored", () => restore(read))} />
+              perform(() => restore(read))} />
             {backup && isHolder && <button className="secondary" disabled={busy} onClick={() =>
               downloadJSON("private-degree-backup-key.json", backup)}>Download private backup key</button>}
             <ImportJSON label="Open employer request" disabled={disabled} onRead={(read) =>
-              perform("Request opened", async () => { setHolderRequest(await read()); return "Employer request loaded"; })} />
+              perform(async () => { setHolderRequest(await read()); return "Employer request loaded"; })} />
             {presentation && <button className="secondary" disabled={busy} onClick={() =>
               downloadJSON("degree-presentation.json", presentation)}>Download signed response</button>}
           </section>
@@ -353,7 +353,7 @@ export default function FinalWorkflow({ stage, deployment, account, chainId, hol
             {verifierRequest && <button className="secondary" disabled={busy} onClick={() =>
               downloadJSON("degree-verifier-request.json", verifierRequest)}>Download request</button>}
             <ImportJSON label="Open student response" disabled={disabled} onRead={(read) =>
-              perform("Response opened", async () => { setPresentation(await read()); setResult(null); return "Student response loaded"; })} />
+              perform(async () => { setPresentation(await read()); setResult(null); return "Student response loaded"; })} />
           </section>
         </div>
       </details>
