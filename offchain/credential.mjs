@@ -35,7 +35,8 @@ export const credentialDomain = (chainId, verifyingContract) =>
 export const did = (chainId, address) => `did:degree:${chainId}:${getAddress(address).toLowerCase()}`;
 export const anchorFor = (domain, header) => TypedDataEncoder.hash(domain, credentialTypes, header);
 
-export function makeDIDDocument(chainId, address) {
+// The key listed in the document is the wallet that controls the DID, which changes after a rotation.
+export function makeDIDDocument(chainId, address, controller = address) {
   const id = did(chainId, address);
   const key = `${id}#wallet`;
   return {
@@ -43,7 +44,7 @@ export function makeDIDDocument(chainId, address) {
     id,
     verificationMethod: [{
       id: key, type: "EcdsaSecp256k1RecoveryMethod2020", controller: id,
-      blockchainAccountId: `eip155:${chainId}:${getAddress(address)}`,
+      blockchainAccountId: `eip155:${chainId}:${getAddress(controller)}`,
     }],
     authentication: [key],
   };
